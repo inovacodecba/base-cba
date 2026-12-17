@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback, lazy, Suspense } from "react
 import {
   Moon, Sun, ArrowUp, ArrowDown, ArrowLeftRight, ArrowRight, AlertTriangle,
   Download, Pencil, Trash2, CheckCircle2, XCircle, Info, X, MapPin, Tags,
-  FileText, Layers, Boxes, Sparkles,
+  FileText, Layers, Boxes, Sparkles, Mail,
 } from "lucide-react";
 
 import { getTheme, makeStyleHelpers } from "./theme.js";
@@ -199,6 +199,10 @@ export default function App() {
   const [projects, setProjects] = useState([]); // Tarefas > Projetos
   const [equipamentos, setEquipamentos] = useState([]);
   const [activeLogins, setActiveLogins] = useState(new Set());
+  // E-mail de cada pessoa (tabela team_contatos, só admin lê) — usado pelo
+  // resumo diário de tarefas (Edge Function resumo-diario-tarefas).
+  const [teamEmails, setTeamEmails] = useState({});
+  const [teamResumo, setTeamResumo] = useState(() => new Set()); // quem recebe o resumo diário
   const [hasPassword, setHasPassword] = useState(null); // null = não verificado, true/false = já verificado via RPC
   const [checkingUser, setCheckingUser] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -540,6 +544,45 @@ export default function App() {
       const res = await sb("rpc/list_active_logins", "POST", {});
       setActiveLogins(new Set((res || []).map(r => r.name)));
     } catch { /* não bloqueia a tela de equipe se falhar */ }
+    try {
+      const rows = await sb("team_contatos?select=nome,email,recebe_resumo");
+      setTeamEmails(Object.fromEntries((rows || []).map(r => [r.nome, r.email || ""])));
+      setTeamResumo(new Set((rows || []).filter(r => r.recebe_resumo).map(r => r.nome)));
+    } catch { /* idem */ }
+  };
+
+  // Grava em team_contatos (PATCH; se a pessoa ainda não tem linha, cria).
+  const saveTeamContato = async (name, patch) => {
+    const upd = await sb(`team_contatos?nome=eq.${encodeURIComponent(name)}`, "PATCH", { ...patch, atualizado_em: new Date().toISOString() });
+    if (!upd?.length) await sb("team_contatos", "POST", { nome: name, ...patch });
+  };
+
+  const [resumoSalvando, setResumoSalvando] = useState(null); // nome sendo salvo (trava clique duplo)
+  const toggleTeamResumo = async (name) => {
+    if (resumoSalvando) return;
+    const on = !teamResumo.has(name);
+    setResumoSalvando(name);
+    try {
+      await saveTeamContato(name, { recebe_resumo: on });
+      setTeamResumo(p => { const n = new Set(p); if (on) n.add(name); else n.delete(name); return n; });
+      showToast(on ? `${name} vai receber o resumo diário` : `${name} não recebe mais o resumo diário`);
+    } catch (e) {
+      showToast(`Erro ao salvar: ${e.message}`, "err");
+    } finally {
+      setResumoSalvando(null);
+    }
+  };
+
+  const saveTeamEmail = async (name, raw) => {
+    const email = raw.trim().toLowerCase() || null;
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return showToast("E-mail inválido", "err");
+    try {
+      await saveTeamContato(name, { email });
+      setTeamEmails(p => ({ ...p, [name]: email || "" }));
+      showToast(email ? `E-mail de ${name} salvo` : `E-mail de ${name} removido`);
+    } catch (e) {
+      showToast(`Erro ao salvar e-mail: ${e.message}`, "err");
+    }
   };
 
   const addMember = async () => {
@@ -1600,6 +1643,17 @@ export default function App() {
         @keyframes fade-in{from{opacity:0}to{opacity:1}}
         @keyframes fade-out{from{opacity:1}to{opacity:0}}
         @keyframes nav-pop{0%{transform:scale(1)}40%{transform:scale(1.22) translateY(-2px)}100%{transform:scale(1)}}
+        /* Interruptor "Recebe o resumo diário" (Gerenciar Equipe) */
+        .rs-row{transition:background-color 260ms var(--ease-out),border-color 260ms var(--ease-out),opacity 200ms}
+        .rs-row:hover{filter:brightness(1.06)}
+        .rs-track{transition:background-color 260ms var(--ease-out),box-shadow 260ms var(--ease-out)}
+        .rs-thumb{transition:transform 360ms var(--ease-spring),width 200ms var(--ease-out)}
+        .rs-row:active .rs-thumb{width:22px}
+        .rs-row[aria-checked="true"]:active .rs-thumb{transform:translateX(10px)!important}
+        .rs-icon{transition:color 260ms var(--ease-out),transform 360ms var(--ease-spring)}
+        .rs-row[aria-checked="true"] .rs-icon{transform:rotate(-8deg) scale(1.12)}
+        @keyframes rs-ping{0%{transform:scale(.6);opacity:.55}100%{transform:scale(1.9);opacity:0}}
+        .rs-ping{animation:rs-ping 520ms var(--ease-out) both}
         /* Quem prefere menos movimento (configuração do celular) vê tudo
            sem animação — acessibilidade. */
         @media (prefers-reduced-motion: reduce){
@@ -2219,15 +2273,74 @@ export default function App() {
           {lbl(`Equipe (${team.length})`)}
           <div style={{ maxHeight: 300, overflowY: "auto" }}>
             {team.map(name => (
-              <div key={name} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "9px 10px", background: T.panelAlt, borderRadius: 5, marginBottom: 4 }}>
-                <div style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: T.text }}>
-                  {name}
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 9, color: activeLogins.has(name) ? "#22c55e" : T.textFaint }}>
-                    <span style={{ width: 5, height: 5, borderRadius: "50%", background: activeLogins.has(name) ? "#22c55e" : T.textGhost, display: "inline-block" }} />
-                    {activeLogins.has(name) ? "ativo" : "aguardando"}
-                  </span>
+              <div key={name} style={{ padding: "9px 10px", background: T.panelAlt, borderRadius: 5, marginBottom: 4 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: T.text }}>
+                    {name}
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 9, color: activeLogins.has(name) ? "#22c55e" : T.textFaint }}>
+                      <span style={{ width: 5, height: 5, borderRadius: "50%", background: activeLogins.has(name) ? "#22c55e" : T.textGhost, display: "inline-block" }} />
+                      {activeLogins.has(name) ? "ativo" : "aguardando"}
+                    </span>
+                  </div>
+                  {name !== ADMIN && <button onClick={() => removeMember(name)} style={sbtn("#ef4444")}>Remover</button>}
                 </div>
-                {name !== ADMIN && <button onClick={() => removeMember(name)} style={sbtn("#ef4444")}>Remover</button>}
+                <input
+                  key={`${name}:${teamEmails[name] || ""}`}
+                  type="email"
+                  inputMode="email"
+                  defaultValue={teamEmails[name] || ""}
+                  placeholder="E-mail (para o resumo diário de tarefas)"
+                  onBlur={e => { if (e.target.value.trim().toLowerCase() !== (teamEmails[name] || "")) saveTeamEmail(name, e.target.value); }}
+                  onKeyDown={e => e.key === "Enter" && e.currentTarget.blur()}
+                  style={inp({ marginBottom: 0, marginTop: 6, fontSize: 12, padding: "6px 8px", width: "100%", boxSizing: "border-box" })}
+                />
+                {(() => {
+                  const on = teamResumo.has(name);
+                  const salvando = resumoSalvando === name;
+                  return (
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={on}
+                      aria-label={`${name} recebe o resumo diário de tarefas`}
+                      className="rs-row"
+                      disabled={salvando}
+                      onClick={() => toggleTeamResumo(name)}
+                      style={{
+                        display: "flex", alignItems: "center", gap: 10, width: "100%", marginTop: 6,
+                        padding: "8px 10px", borderRadius: 8, cursor: salvando ? "progress" : "pointer",
+                        fontFamily: "inherit", textAlign: "left", opacity: salvando ? .6 : 1,
+                        border: `1px solid ${on ? `${T.accent}55` : T.border}`,
+                        background: on ? `${T.accent}14` : "transparent",
+                      }}
+                    >
+                      <Mail size={15} className="rs-icon" style={{ flexShrink: 0, color: on ? T.accent : T.textFaint }} />
+                      <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 1 }}>
+                        <span style={{ fontSize: 12, fontWeight: 700, color: on ? T.text : T.textMuted }}>Resumo diário de tarefas</span>
+                        <span style={{ fontSize: 10, color: T.textFaint }}>{on ? "Recebe por e-mail · seg–sex, 7h" : "Não recebe"}</span>
+                      </span>
+                      <span
+                        className="rs-track"
+                        style={{
+                          position: "relative", width: 38, height: 22, borderRadius: 999, flexShrink: 0,
+                          background: on ? T.accent : T.border,
+                          boxShadow: on ? `0 0 0 3px ${T.accent}22` : "none",
+                        }}
+                      >
+                        <span
+                          className="rs-thumb"
+                          style={{
+                            position: "absolute", top: 3, left: 3, width: 16, height: 16, borderRadius: 999,
+                            background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,.35)",
+                            transform: on ? "translateX(16px)" : "translateX(0)",
+                          }}
+                        >
+                          {on && <span key={`${name}-on`} className="rs-ping" style={{ position: "absolute", inset: 0, borderRadius: 999, background: "#fff" }} />}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })()}
               </div>
             ))}
           </div>
