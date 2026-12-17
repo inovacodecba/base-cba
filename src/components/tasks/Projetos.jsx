@@ -1,5 +1,5 @@
 // Projetos (10/2026, "estilo Notion"): agrupam tarefas e mostram o % feito.
-// Tabela própria `projetos` (ver supabase_migration_tarefas_notion.sql);
+// Tabela própria `projetos` (ver supabase/migracoes/tarefas_notion.sql);
 // a tarefa aponta pro projeto em `tarefas.projeto_id`. Excluir um projeto
 // NÃO apaga as tarefas — elas só ficam sem projeto (on delete set null).
 import { useState, useEffect, useMemo } from "react";

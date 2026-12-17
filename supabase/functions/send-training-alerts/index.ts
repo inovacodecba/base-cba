@@ -3,7 +3,7 @@
 // Manda um e-mail (via Resend) pra cada treinamento (ASO/EPI/treinamentos de
 // "Documentos > Treinamentos") que está entrando na janela de "faltando até
 // 1 mês pra vencer" (ou já vencido) e que ainda não foi avisado por e-mail
-// (coluna "alert_sent_at" — ver supabase_migration_training_alerts.sql).
+// (coluna "alert_sent_at" — ver supabase/migracoes/training_alerts.sql).
 // Manda só UMA vez por registro (decisão do usuário: "uma vez só", não
 // repetir toda semana) — depois de enviar com sucesso, marca
 // "alert_sent_at" com a data/hora atual pra não repetir na próxima rodada.

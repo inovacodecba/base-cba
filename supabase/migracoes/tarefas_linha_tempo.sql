@@ -5,7 +5,7 @@
 --   `prazo`). Tarefa com data_inicio = está na linha do tempo; tirar da
 --   linha do tempo = data_inicio volta a null (o prazo fica).
 -- • tarefas_log_historico: passa a registrar mudança de início ('inicio').
---   (Corpo completo da função em supabase_migration_tarefas_notion.sql,
+--   (Corpo completo da função em supabase/migracoes/tarefas_notion.sql,
 --   com este bloco a mais antes do de 'descricao'.)
 
 alter table public.tarefas add column if not exists data_inicio date;

@@ -37,7 +37,7 @@ equipamentos de rede, Tarefas, Documentos/Treinamentos, Ponto por QR Code e Banc
   O nome confiável é `auth.jwt() -> user_metadata ->> display_name` no banco — não use
   `currentUser` do front para filtrar dados da pessoa.
 - Regras de acesso ficam no banco (RLS). Mudanças de banco são aplicadas direto no Supabase
-  e **registradas** num arquivo `supabase_migration_<assunto>.sql` na raiz (só registro).
+  e **registradas** num arquivo `supabase/migracoes/<assunto>.sql` (só registro).
 
 ## Módulo Ponto (controle INTERNO — não é ponto oficial da Portaria 671)
 

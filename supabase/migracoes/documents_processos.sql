@@ -2,7 +2,7 @@
 -- (mesmo nível de "Pastas" e "Treinamentos"), reaproveitando 100% da
 -- estrutura de pastas/documentos que já existe — nenhuma tabela nova.
 --
--- Rode DEPOIS de supabase_migration_documents.sql (esse aqui só funciona se
+-- Rode DEPOIS de supabase/migracoes/documents.sql (esse aqui só funciona se
 -- `doc_folders`/`documents` já existirem).
 --
 -- Como funciona: adiciona uma coluna `is_processos_root` em `doc_folders` e
@@ -16,7 +16,7 @@
 -- aba Processos.
 
 -- Defensivo: garante que a coluna de privacidade já exista antes do insert
--- abaixo, mesmo que supabase_migration_documents_privacy.sql ainda não
+-- abaixo, mesmo que supabase/migracoes/documents_privacy.sql ainda não
 -- tenha sido rodada neste banco (idempotente — não faz nada se já existir).
 alter table doc_folders add column if not exists is_private boolean not null default false;
 

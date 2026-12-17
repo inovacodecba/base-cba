@@ -1,6 +1,6 @@
 -- ============================================================================
 -- Inventário CBA — troca os Locais genéricos pelas áreas reais da planta
--- Rode DEPOIS de já ter rodado o supabase_migration_sectors.sql.
+-- Rode DEPOIS de já ter rodado o supabase/migracoes/sectors.sql.
 -- Painel Supabase > SQL Editor > New query > Run.
 -- ============================================================================
 --

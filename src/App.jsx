@@ -154,7 +154,7 @@ const sbStorageDelete = async (paths) => {
   if (!res.ok) throw new Error(await res.text());
 };
 
-// Bucket público (ver supabase_migration_documents.sql) — o link direto já
+// Bucket público (ver supabase/migracoes/documents.sql) — o link direto já
 // serve o arquivo, sem precisar gerar URL assinada a cada acesso. `download`
 // opcional força o navegador a baixar em vez de abrir inline (usa o parâmetro
 // nativo do Storage do Supabase para isso).
@@ -753,7 +753,7 @@ export default function App() {
           [row] = await sb("documents", "POST", thumbnailPath ? { ...payload, thumbnail_path: thumbnailPath } : payload) || [];
         } catch (e) {
           // Coluna thumbnail_path pode ainda não existir (migração
-          // supabase_migration_documents_thumbnails.sql não rodada) — refaz
+          // supabase/migracoes/documents_thumbnails.sql não rodada) — refaz
           // sem ela em vez de derrubar o upload inteiro.
           if (!thumbnailPath) throw e;
           [row] = await sb("documents", "POST", payload) || [];

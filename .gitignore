@@ -22,3 +22,12 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Config local do Claude Code (cada pessoa tem a sua)
+.claude/
+
+# Arquivos gerados (mapas, planilhas, PDFs) ficam fora do repositório
+*.pdf
+*.csv
+.env
+.env.*

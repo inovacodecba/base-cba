@@ -1,5 +1,5 @@
 -- Adiciona privacidade por pasta na aba "Documentos" (pastas Públicas x
--- Privadas). Rode DEPOIS do supabase_migration_documents.sql (esse aqui só
+-- Privadas). Rode DEPOIS do supabase/migracoes/documents.sql (esse aqui só
 -- funciona se as tabelas de Documentos já existirem).
 --
 -- IMPORTANTE — leia antes de rodar: isso NÃO cria uma regra de acesso real

@@ -10,7 +10,7 @@
 // As mesmas 5 áreas já usadas no campo "área" de cada equipamento do Mapa de
 // Rede (ver EQUIPAMENTOS0 abaixo) — trocado de Escritório/Armário/Central de
 // Reparos (genéricos demais) para refletir os lugares reais da planta. Rodar
-// supabase_migration_sectors_areas_reais.sql pra aplicar essa troca também na
+// supabase/migracoes/sectors_areas_reais.sql pra aplicar essa troca também na
 // tabela `sectors` já existente (esta constante aqui só vale como fallback).
 export const SECTORS0 = ["Almoxarifado", "Fundição 1", "Fundição 2", "TP", "Vias"];
 

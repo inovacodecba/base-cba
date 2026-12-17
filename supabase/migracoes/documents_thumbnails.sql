@@ -1,6 +1,6 @@
 -- ============================================================================
 -- Inventário CBA — miniatura (thumbnail) de documentos com imagem
--- Rode DEPOIS de já ter rodado o supabase_migration_documents.sql.
+-- Rode DEPOIS de já ter rodado o supabase/migracoes/documents.sql.
 -- Painel Supabase > SQL Editor > New query > Run.
 -- ============================================================================
 --

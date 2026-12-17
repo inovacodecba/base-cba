@@ -1,6 +1,6 @@
 -- ============================================================================
 -- Inventário CBA — colunas de posição no "Mapa" para a tabela "sectors"
--- Rode DEPOIS de já ter rodado o supabase_migration_sectors.sql anterior.
+-- Rode DEPOIS de já ter rodado o supabase/migracoes/sectors.sql anterior.
 -- Painel Supabase > SQL Editor > New query > Run.
 --
 -- Guarda a posição (x/y relativos, de 0 a 1) que cada Local ocupa no mapa

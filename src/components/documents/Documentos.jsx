@@ -126,7 +126,7 @@ export function Documentos({
   // subpasta, upload, drag-drop, privacidade) já funciona sem nenhum código
   // extra, porque passa a ser só uma pasta normal como qualquer outra.
   // `undefined` (não `null`) enquanto `folders` ainda não carregou ou a
-  // migração `supabase_migration_documents_processos.sql` não foi rodada.
+  // migração `supabase/migracoes/documents_processos.sql` não foi rodada.
   const processosRoot = useMemo(() => folders.find(f => f.is_processos_root), [folders]);
 
   const searching = search.trim().length > 0;
@@ -342,7 +342,7 @@ export function Documentos({
       )}
 
       {section === "processos" && !processosRoot && (
-        <EmptyState T={T} text="A aba Processos ainda não foi ativada neste banco. Rode a migração supabase_migration_documents_processos.sql no Supabase (SQL Editor) e recarregue a página." />
+        <EmptyState T={T} text="A aba Processos ainda não foi ativada neste banco. Rode a migração supabase/migracoes/documents_processos.sql no Supabase (SQL Editor) e recarregue a página." />
       )}
 
       {(section === "pastas" || (section === "processos" && processosRoot)) && <>
