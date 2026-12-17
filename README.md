@@ -108,18 +108,7 @@ PWA instalável, gaveta de baixo no lugar de janelas, animações suaves e modo 
 
 ## 🧩 Como funciona
 
-```mermaid
-flowchart LR
-    U["📱 Equipe<br/>celular ou computador"] -->|abre| S["🌐 Site Pulso<br/>GitHub Pages"]
-    S -->|REST + login| DB[("🗄️ Supabase<br/>Postgres + RLS")]
-    S -->|login| F1["⚙️ Edge Function<br/>session-login"]
-    F1 --> DB
-    S -->|fotos e PDFs| ST["🗂️ Supabase Storage"]
-    S -->|satélite| E["🛰️ Esri World Imagery"]
-    GH["🔁 GitHub Actions"] -->|push na main| S
-    GH -->|1x por dia| F2["📧 send-training-alerts"]
-    F2 -->|e-mail| R["✉️ Resend"]
-```
+<img src="docs/img/diagrama.png" alt="Diagrama: a equipe abre o site Pulso (GitHub Pages), que usa Supabase (dados, login, arquivos) e o satélite da Esri; o GitHub Actions publica o site e dispara o alerta diário de treinamentos" width="100%">
 
 ## 🚀 Rodar no computador
 
