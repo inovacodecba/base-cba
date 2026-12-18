@@ -11,18 +11,21 @@
 // Francisco recebe cópia dos resumos dos outros.
 //
 // Semana 2 (regras combinadas com o Rodrigo em 17/12/2026):
-//   • Comentário "Agente" na tarefa parada há 3+ dias, UMA vez por parada:
-//     "Parada há N dias. Último movimento: <pessoa>, dd/mm."
 //   • Só no resumo do Francisco: "Travadas na equipe" (parada ou atrasada há
-//     7+ dias) e "Sem responsável" com sugestão de quem costuma fazer aquele
-//     tipo de tarefa (mesma categoria/projeto). Só sugere: não muda nada.
+//     7+ dias) e "Sem responsável" com a sugestão da Caixa do agente.
 //   • Segunda-feira: e-mail extra "Resumo da semana" (concluídas nos últimos
 //     7 dias, travadas, vencem nesta semana) para todos que recebem o resumo.
-// Sem IA: tudo é regra fixa (o Claude entra na Semana 3).
+// Semana 3 (18/12/2026) — Caixa do agente: as sugestões (responsável e
+// cobrança de parada) são geradas no banco às 06:50 (agente_gerar_sugestoes,
+// ver supabase/migracoes/agente_caixa.sql e agente_funcoes.sql). Este e-mail
+// só LÊ as pendentes: o responsável sugerido aparece em "Sem responsável" e as
+// cobranças em "Esperando aprovação na Caixa". O agente não comenta mais
+// sozinho: o comentário só sai quando alguém aprova na Caixa.
+// Sem IA: tudo é regra fixa.
 //
 // Modo teste: corpo {"teste": true} → todos os e-mails vão SÓ para o Lucas Davi
 // (e-mail dele em team_contatos), sem cópia, com o nome de quem receberia no
-// assunto. E o agente NÃO comenta nas tarefas: só lista o que comentaria.
+// assunto.
 // {"semanal": true} força o resumo da semana em qualquer dia (para testar).
 //
 // Envio: Gmail (SMTP 465), igual ao send-training-alerts — o domínio
@@ -44,7 +47,6 @@ const DIAS_PARADA = 3;
 const DIAS_TRAVADA = 7;
 const GESTOR = "Francisco Rufino";             // recebe cópia, travadas e sem responsável
 const TESTE_PARA = "Lucas Davi";               // recebe tudo em modo teste
-const AGENTE = "Agente";                       // autor dos comentários automáticos
 // Tarefas criadas antes disto são ignoradas (decisão de 17/12/2026: as 59
 // antigas, paradas desde novembro, ficam de fora; o agente começa pelas novas).
 const INICIO_AGENTE = Date.parse("2026-12-17T00:00:00-03:00");
@@ -93,6 +95,7 @@ type Tarefa = {
   updated_at: string | null; criado_em_iso: string | null;
 };
 type Mov = { tarefa_id: number; ultimo_autor: string | null; ultimo_movimento: string | null; ultimo_aviso_agente: string | null };
+type Sugestao = { tarefa_id: number; tipo: "responsavel" | "cobranca"; sugestao: string; motivo: string | null };
 type Item = { t: Tarefa; info: string };
 
 // ── HTML (e-mail: tabelas + estilo inline, para funcionar no Gmail/celular) ─
@@ -222,8 +225,9 @@ Deno.serve(async (req) => {
   const TAREFA_COLS = "id,titulo,prazo,status,responsaveis,categoria,projeto_id,criado_por,updated_at,criado_em_iso";
   let team: { name: string }[], contatos: { nome: string; email: string | null; recebe_resumo: boolean }[];
   let abertas: Tarefa[], concluidas: Tarefa[], movs: Mov[], concluidasSemana: { tarefa_id: number; autor: string; criado_em: string }[];
+  let sugestoes: Sugestao[];
   try {
-    [team, contatos, abertas, concluidas, movs, concluidasSemana] = await Promise.all([
+    [team, contatos, abertas, concluidas, movs, concluidasSemana, sugestoes] = await Promise.all([
       get("team?select=name"),
       get("team_contatos?select=nome,email,recebe_resumo"),
       get(`tarefas?select=${TAREFA_COLS}&status=neq.concluido`),
@@ -232,6 +236,7 @@ Deno.serve(async (req) => {
       fazSemanal
         ? get(`tarefa_historico?select=tarefa_id,autor,criado_em&campo=eq.status&para=eq.concluido&criado_em=gte.${encodeURIComponent(semanaAtras)}`)
         : Promise.resolve([]),
+      get("agente_sugestoes?select=tarefa_id,tipo,sugestao,motivo&status=eq.pendente"),
     ]);
   } catch (e) {
     return new Response(JSON.stringify({ error: e instanceof Error ? e.message : String(e) }), { status: 500 });
@@ -268,28 +273,12 @@ Deno.serve(async (req) => {
   const textoParada = (t: Tarefa) => { const d = diasParada(t); return d === null ? `Sem movimento há ${DIAS_PARADA}+ dias` : `Sem movimento há ${d} dias`; };
   const nomesResp = (t: Tarefa) => (t.responsaveis || []).length ? (t.responsaveis || []).map(primeiroNome).join(", ") : "sem responsável";
 
-  // ── Comentários do agente (uma vez por parada) ────────────────────────────
-  const paraComentar: { t: Tarefa; texto: string }[] = [];
-  for (const t of abertas) {
-    if (!estaParada(t)) continue;
-    const u = ultimo(t);
-    const aviso = Date.parse(movDe.get(t.id)?.ultimo_aviso_agente || "") || 0;
-    if (aviso && aviso >= u.quando) continue; // já avisou desde o último movimento
-    const d = diasParada(t);
-    const quem = u.autor ? `${primeiroNome(u.autor)}, ${fmtDiaMes(new Date(u.quando).toISOString())}` : (u.quando ? fmtDiaMes(new Date(u.quando).toISOString()) : "sem registro");
-    paraComentar.push({ t, texto: `Parada há ${d === null ? `${DIAS_PARADA}+` : d} dias. Último movimento: ${quem}.` });
-  }
-  let comentados = 0;
-  if (!teste) {
-    for (const { t, texto } of paraComentar) {
-      const r = await fetch(`${SUPABASE_URL}/rest/v1/tarefa_comentarios`, {
-        method: "POST",
-        headers: { ...H, "Content-Type": "application/json", Prefer: "return=minimal" },
-        body: JSON.stringify({ tarefa_id: t.id, autor: AGENTE, autor_uid: null, texto }),
-      });
-      if (r.ok) comentados++;
-    }
-  }
+  // ── Caixa do agente (sugestões pendentes, geradas no banco às 06:50) ─────
+  const abertaPorId = new Map(abertas.map(t => [t.id, t]));
+  const sugResp = new Map(sugestoes.filter(x => x.tipo === "responsavel").map(x => [x.tarefa_id, x]));
+  const cobrancas: Item[] = sugestoes
+    .filter(x => x.tipo === "cobranca" && abertaPorId.has(x.tarefa_id))
+    .map(x => ({ t: abertaPorId.get(x.tarefa_id)!, info: `${nomesResp(abertaPorId.get(x.tarefa_id)!)} · ${x.sugestao}` }));
 
   // ── Visão da equipe (Francisco / resumo da semana) ────────────────────────
   const travadas: Item[] = abertas
@@ -303,24 +292,13 @@ Deno.serve(async (req) => {
     .filter((x): x is Item & { peso: number } => !!x)
     .sort((a, b) => b.peso - a.peso);
 
-  // Sugestão de responsável: quem mais aparece em tarefas da mesma categoria
-  // (peso 2) e do mesmo projeto (peso 1). Só pessoas que ainda estão na equipe.
-  const naEquipe = new Set(team.map(t => norm(t.name)));
   const todas = [...abertas, ...concluidas];
-  const sugerir = (t: Tarefa) => {
-    const pontos = new Map<string, number>();
-    for (const o of todas) {
-      if (o.id === t.id || !(o.responsaveis || []).length) continue;
-      const p = (t.categoria && o.categoria && norm(o.categoria) === norm(t.categoria) ? 2 : 0) + (t.projeto_id && o.projeto_id === t.projeto_id ? 1 : 0);
-      if (!p) continue;
-      for (const r of o.responsaveis!) if (naEquipe.has(norm(r))) pontos.set(r, (pontos.get(r) || 0) + p);
-    }
-    const [melhor] = [...pontos.entries()].sort((a, b) => b[1] - a[1]);
-    return melhor ? melhor[0] : null;
-  };
   const semResponsavel: Item[] = abertas
     .filter(t => !(t.responsaveis || []).length)
-    .map(t => { const s = sugerir(t); return { t, info: s ? `Sugestão: ${s} (costuma fazer esse tipo de tarefa)` : "Sem sugestão (nenhuma tarefa parecida com responsável)" }; });
+    .map(t => {
+      const s = sugResp.get(t.id);
+      return { t, info: s ? `Sugestão: ${s.sugestao}${s.motivo ? ` (${s.motivo})` : ""} · aprove na Caixa do agente` : "Sem sugestão (nenhuma função ou tarefa parecida)" };
+    });
 
   // ── Envio ─────────────────────────────────────────────────────────────────
   const smtp = new SMTPClient({
@@ -389,9 +367,8 @@ Deno.serve(async (req) => {
       corpoHtml += secao(`Travadas na equipe (${DIAS_TRAVADA}+ dias)`, "#b91c1c", travadas, "Nenhuma tarefa travada.");
       corpoHtml += secao("Sem responsável", "#7c3aed", semResponsavel, "Todas as tarefas abertas têm responsável.");
     }
-    if (teste && ehGestor && paraComentar.length) {
-      corpoHtml += secao("Comentários que o agente faria (modo teste: não comentou)", "#0e7490",
-        paraComentar.map(({ t, texto }) => ({ t, info: texto })));
+    if (ehGestor && cobrancas.length) {
+      corpoHtml += secao("Cobranças esperando aprovação na Caixa", "#0e7490", cobrancas);
     }
 
     const cc = !ehGestor && emailGestor && emailGestor !== emailPessoa ? [emailGestor] : undefined;
@@ -452,7 +429,7 @@ Deno.serve(async (req) => {
     JSON.stringify({
       teste, hoje, semanal: fazSemanal, recebem: recebe, tarefasAbertas: abertas.length, ignoradasAntigas: abertasTotal - abertas.length,
       travadas: travadas.length, semResponsavel: semResponsavel.length,
-      paradasParaComentar: paraComentar.length, comentados, enviados, erros, semEmail, primeiroErro,
+      cobrancasNaCaixa: cobrancas.length, enviados, erros, semEmail, primeiroErro,
     }),
     { headers: { "Content-Type": "application/json" } },
   );
