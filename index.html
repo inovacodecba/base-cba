@@ -13,13 +13,15 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Pulso" />
-    <script type="module" crossorigin src="/base-cba/assets/index-TMI3rwQM.js"></script>
+    <script type="module" crossorigin src="/base-cba/assets/index-yoLR_3pC.js"></script>
     <link rel="stylesheet" crossorigin href="/base-cba/assets/index-BGzk58Xb.css">
   </head>
   <body>
     <div id="root"></div>
     <script>
-      if ("serviceWorker" in navigator) {
+      // Sem service worker no "npm run dev" (localhost): ele guardava os
+      // arquivos do Vite e a tela ficava presa numa versão antiga.
+      if ("serviceWorker" in navigator && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
         window.addEventListener("load", () => {
           navigator.serviceWorker.register("/base-cba/sw.js").catch(() => {});
         });
