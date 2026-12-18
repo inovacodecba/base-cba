@@ -60,3 +60,30 @@ self.addEventListener("fetch", (e) => {
     }).catch(() => cached))
   );
 });
+
+// Aviso no celular da Caixa do agente (18/12/2026): a Edge Function
+// aviso-caixa manda {title, body, url}; tocar na notificação abre o app
+// (reaproveita uma aba aberta do Pulso, se houver).
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || "Pulso", {
+    body: d.body || "",
+    icon: "/base-cba/icon-192.png",
+    badge: "/base-cba/icon-192.png",
+    tag: "caixa-agente",
+    data: { url: d.url || "/base-cba/?tab=tarefas" },
+  }));
+});
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || "/base-cba/?tab=tarefas";
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
+      const aberta = wins.find((w) => w.url.includes("/base-cba/"));
+      if (aberta) return aberta.navigate(url).then((w) => (w || aberta).focus()).catch(() => self.clients.openWindow(url));
+      return self.clients.openWindow(url);
+    })
+  );
+});

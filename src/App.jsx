@@ -207,7 +207,8 @@ export default function App() {
   const [checkingUser, setCheckingUser] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [dbError, setDbError] = useState(null);
-  const [view, setView] = useState("dashboard");
+  // ?tab=tarefas: a notificação da Caixa do agente abre direto em Tarefas.
+  const [view, setView] = useState(() => new URLSearchParams(window.location.search).get("tab") === "tarefas" ? "tarefas" : "dashboard");
   // Ponto por QR Code: o QR impresso abre o site com ?ponto=<codigo>. Guarda
   // o código até o registro ser feito (sobrevive ao login no meio do caminho).
   const [pontoCodigo, setPontoCodigo] = useState(() => new URLSearchParams(window.location.search).get("ponto"));
@@ -1425,6 +1426,30 @@ export default function App() {
       const r = await sb("rpc/agente_decidir", "POST", { p_id: id, p_aprovar: aprovar });
       if (r?.tarefa) setTasks(p => p.map(t => t.id === r.tarefa.id ? { ...t, ...r.tarefa } : t));
       return r;
+    },
+    podeUsarAgente: () => sb("rpc/agente_pode_usar", "POST", {}),
+    // Engrenagem da Caixa: funções da equipe e palavras de cada função.
+    loadAgenteConfig: async () => {
+      const [pessoas, palavras] = await Promise.all([
+        sb("team?select=name,funcoes&order=name.asc"),
+        sb("agente_funcao_palavras?select=funcao,palavra&order=palavra.asc"),
+      ]);
+      return { pessoas: pessoas || [], palavras: palavras || [] };
+    },
+    setFuncoes: (nome, funcoes) => sb("rpc/agente_set_funcoes", "POST", { p_nome: nome, p_funcoes: funcoes }),
+    salvarPalavra: (funcao, palavra, remover = false) => sb("rpc/agente_palavra", "POST", { p_funcao: funcao, p_palavra: palavra, p_remover: remover }),
+    // Aviso no celular (Web Push) — Edge Function aviso-caixa.
+    vapidPublica: () => sb("rpc/agente_vapid_publica", "POST", {}),
+    pushInscrever: (endpoint, p256dh, auth) => sb("rpc/push_inscrever", "POST", { p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth }),
+    pushCancelar: (endpoint) => sb("rpc/push_cancelar", "POST", { p_endpoint: endpoint }),
+    pushTestar: async () => {
+      const r = await fetch(`${SUPABASE_URL}/functions/v1/aviso-caixa`, {
+        method: "POST",
+        headers: { apikey: SUPABASE_KEY, Authorization: authHeader(), "Content-Type": "application/json" },
+        body: "{}",
+      });
+      if (!r.ok) throw new Error(await r.text());
+      return r.json();
     },
   };
   // id do usuário no Supabase Auth (campo `sub` do token) — só pra mostrar
