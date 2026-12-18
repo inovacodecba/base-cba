@@ -34,6 +34,7 @@ import { TaskPage } from "./TaskPage.jsx";
 import { TabelaView, CalendarioView } from "./TaskViews.jsx";
 import { TimelineView } from "./Timeline.jsx";
 import { ProjetosView, ProjetoPage, ProjectModal } from "./Projetos.jsx";
+import { CaixaAgente } from "./CaixaAgente.jsx";
 
 const TABS = [
   { key: "quadro", label: "Quadro", icon: Kanban },
@@ -438,6 +439,7 @@ export function Tarefas({ T, tasks, projects, team, currentUser, myUid, isAdmin,
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
       <TaskStyles T={T} />
+      <CaixaAgente T={T} api={api} tasksById={tasksById} onOpenTask={goTask} showToast={showToast} />
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <TabBar T={T} tab={tab} setTab={setTab} />
         {tab === "projetos"

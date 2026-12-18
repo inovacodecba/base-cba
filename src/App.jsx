@@ -1419,6 +1419,13 @@ export default function App() {
     },
     removeAnexoFile: (path) => sbStorageDelete([path]),
     anexoUrl: (path) => docPublicUrl(path),
+    // Caixa do agente: quem pode ver é decidido no banco (RLS).
+    loadSugestoes: () => sb("agente_sugestoes?status=eq.pendente&order=criado_em.asc"),
+    decidirSugestao: async (id, aprovar) => {
+      const r = await sb("rpc/agente_decidir", "POST", { p_id: id, p_aprovar: aprovar });
+      if (r?.tarefa) setTasks(p => p.map(t => t.id === r.tarefa.id ? { ...t, ...r.tarefa } : t));
+      return r;
+    },
   };
   // id do usuário no Supabase Auth (campo `sub` do token) — só pra mostrar
   // o botão de apagar no próprio comentário; quem decide de verdade é o RLS.

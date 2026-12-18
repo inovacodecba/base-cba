@@ -18,7 +18,9 @@
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
     <script>
-      if ("serviceWorker" in navigator) {
+      // Sem service worker no "npm run dev" (localhost): ele guardava os
+      // arquivos do Vite e a tela ficava presa numa versão antiga.
+      if ("serviceWorker" in navigator && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
         window.addEventListener("load", () => {
           navigator.serviceWorker.register("/base-cba/sw.js").catch(() => {});
         });
